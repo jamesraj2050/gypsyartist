@@ -20,8 +20,12 @@
 # production
 /build
 
+# runtime data
+/data
+
 # misc
 .DS_Store
+*.tar.gz
 *.pem
 
 # debug
