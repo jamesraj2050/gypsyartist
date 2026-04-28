@@ -7,11 +7,7 @@ import type { Artwork } from "@/lib/gallery";
 type Props = {
   artworks: Artwork[];
   categories: string[];
-  isLoggedIn: boolean;
-  userName: string | null;
 };
-
-type AuthMode = "login" | "register";
 
 const artworkDescriptionTemplate =
   "This piece explores the harmony between color and emotion, creating a visual experience that invites the viewer to pause and reflect. Through layered textures and expressive tones, the artwork captures a moment of creativity and imagination. Every brushstroke is intentional, making this piece a unique expression of artistic freedom.";
@@ -32,14 +28,9 @@ const artist = {
   facebook: "@theblissfulgypsyartist",
 };
 
-export function GalleryClient({ artworks, categories, isLoggedIn, userName }: Props) {
+export function GalleryClient({ artworks, categories }: Props) {
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
-  const [authOpen, setAuthOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<AuthMode>("login");
-  const [authError, setAuthError] = useState<string>("");
   const [activeArtwork, setActiveArtwork] = useState<Artwork | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string>("");
-  const [orderError, setOrderError] = useState<string>("");
 
   const filteredArtworks = useMemo(() => {
     if (selectedCategory === "All") return artworks;
@@ -54,87 +45,6 @@ export function GalleryClient({ artworks, categories, isLoggedIn, userName }: Pr
       })),
     [artworks, categories],
   );
-
-  async function handleAuthSubmit(formData: FormData) {
-    setAuthError("");
-    const payload =
-      authMode === "login"
-        ? {
-            email: formData.get("email"),
-            password: formData.get("password"),
-          }
-        : {
-            name: formData.get("name"),
-            email: formData.get("email"),
-            password: formData.get("password"),
-          };
-
-    const response = await fetch(authMode === "login" ? "/api/login" : "/api/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      const data = await response.json();
-      setAuthError(data.error ?? "Unable to complete authentication.");
-      return;
-    }
-
-    window.location.reload();
-  }
-
-  async function handleUpload(formData: FormData) {
-    setStatusMessage("");
-    const response = await fetch("/api/upload", {
-      method: "POST",
-      body: formData,
-    });
-
-    const data = await response.json();
-    if (!response.ok) {
-      setStatusMessage(data.error ?? "Upload failed.");
-      return;
-    }
-
-    setStatusMessage("Image uploaded successfully.");
-    window.location.reload();
-  }
-
-  async function handleOrder(formData: FormData) {
-    if (!activeArtwork) return;
-    setOrderError("");
-    const response = await fetch("/api/order", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        artworkId: activeArtwork.id,
-        artworkTitle: activeArtwork.title,
-        customerName: formData.get("customerName"),
-        customerEmail: formData.get("customerEmail"),
-        message: formData.get("message"),
-      }),
-    });
-
-    const data = await response.json();
-    if (!response.ok) {
-      if (response.status === 401) {
-        setAuthMode("login");
-        setAuthOpen(true);
-      }
-      setOrderError(data.error ?? "Could not submit order.");
-      return;
-    }
-
-    setStatusMessage("Order request submitted. Opening email draft.");
-    setActiveArtwork(null);
-    if (data.mailto) window.location.href = data.mailto;
-  }
-
-  async function handleLogout() {
-    await fetch("/api/logout", { method: "POST" });
-    window.location.reload();
-  }
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#fbf6f1] text-[#281f1a]">
@@ -173,22 +83,9 @@ export function GalleryClient({ artworks, categories, isLoggedIn, userName }: Pr
               Contact
             </a>
           </div>
-          {isLoggedIn ? (
-            <button onClick={handleLogout} className={secondaryButton} type="button">
-              Logout {userName ? `(${userName})` : ""}
-            </button>
-          ) : (
-            <button
-              onClick={() => {
-                setAuthMode("login");
-                setAuthOpen(true);
-              }}
-              className={secondaryButton}
-              type="button"
-            >
-              Login
-            </button>
-          )}
+          <a href="#contact" className={secondaryButton}>
+            Contact Artist
+          </a>
         </nav>
       </header>
 
@@ -349,7 +246,8 @@ export function GalleryClient({ artworks, categories, isLoggedIn, userName }: Pr
             </h2>
             <p className="mt-4 max-w-2xl leading-8 text-[#5a473d]">
               Each artwork tells its own story through color, motion, and texture.
-              Click on any piece to view details and begin an order request.
+              Click on any piece to view its details and contact Catherine about
+              availability.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -372,23 +270,6 @@ export function GalleryClient({ artworks, categories, isLoggedIn, userName }: Pr
             })}
           </div>
         </div>
-
-        {isLoggedIn && (
-          <form
-            action={handleUpload}
-            className="mb-8 rounded-[2rem] border border-dashed border-[#c9b1a4] bg-white/70 p-5 shadow-sm backdrop-blur"
-          >
-            <p className="mb-4 text-sm font-semibold text-[#6f4f43]">
-              Upload new artwork
-            </p>
-            <div className="flex flex-wrap gap-3">
-              <input type="file" name="image" required className={inputClass} />
-              <button type="submit" className={primaryButton}>
-                Upload
-              </button>
-            </div>
-          </form>
-        )}
 
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {filteredArtworks.map((artwork, index) => (
@@ -423,7 +304,7 @@ export function GalleryClient({ artworks, categories, isLoggedIn, userName }: Pr
                     {artwork.description}
                   </p>
                   <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#7d5748]">
-                    View and order
+                    View details
                     <span className="transition group-hover:translate-x-1">-&gt;</span>
                   </span>
                 </div>
@@ -524,61 +405,6 @@ export function GalleryClient({ artworks, categories, isLoggedIn, userName }: Pr
         .
       </footer>
 
-      {authOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm">
-          <div className="animate-scale-in w-full max-w-md rounded-[2rem] bg-white p-6 shadow-2xl">
-            <div className="mb-5 flex rounded-full bg-[#f3e7df] p-1">
-              {(["login", "register"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  onClick={() => setAuthMode(mode)}
-                  type="button"
-                  className={`flex-1 rounded-full px-4 py-2 text-sm font-semibold capitalize transition ${
-                    authMode === mode
-                      ? "bg-[#2f211c] text-white shadow"
-                      : "text-[#4f3a31] hover:bg-white/50"
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
-            </div>
-            <form action={handleAuthSubmit} className="space-y-3">
-              {authMode === "register" && (
-                <input name="name" required placeholder="Your name" className="w-full rounded-xl border border-[#e0cfc4] px-4 py-3" />
-              )}
-              <input
-                name="email"
-                type="email"
-                required
-                placeholder="Email"
-                className="w-full rounded-xl border border-[#e0cfc4] px-4 py-3"
-              />
-              <input
-                name="password"
-                type="password"
-                required
-                placeholder="Password"
-                className="w-full rounded-xl border border-[#e0cfc4] px-4 py-3"
-              />
-              {authError && <p className="text-sm text-red-600">{authError}</p>}
-              <div className="flex gap-2 pt-1">
-                <button className={primaryButton} type="submit">
-                  {authMode === "login" ? "Login" : "Create account"}
-                </button>
-                <button
-                  onClick={() => setAuthOpen(false)}
-                  className={secondaryButton}
-                  type="button"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
       {activeArtwork && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
           <div className="animate-scale-in max-h-[90vh] w-full max-w-4xl overflow-auto rounded-[2rem] bg-white p-5 shadow-2xl md:p-6">
@@ -602,50 +428,32 @@ export function GalleryClient({ artworks, categories, isLoggedIn, userName }: Pr
                 <p className="mt-3 text-sm leading-7 text-[#5a473d]">
                   {artworkDescriptionTemplate}
                 </p>
-                <form action={handleOrder} className="mt-6 grid gap-3 md:grid-cols-2">
-                  <input
-                    required
-                    name="customerName"
-                    placeholder="Your name"
-                    className={inputClass}
-                  />
-                  <input
-                    required
-                    type="email"
-                    name="customerEmail"
-                    placeholder="Your email"
-                    className={inputClass}
-                  />
-                  <textarea
-                    name="message"
-                    placeholder="Order notes (size, framing, shipping details)"
-                    className={`${inputClass} min-h-28 md:col-span-2`}
-                  />
-                  {orderError && (
-                    <p className="text-sm text-red-600 md:col-span-2">{orderError}</p>
-                  )}
-                  <div className="flex gap-2 md:col-span-2">
-                    <button type="submit" className={primaryButton}>
-                      Place Order
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveArtwork(null)}
-                      className={secondaryButton}
-                    >
-                      Close
-                    </button>
-                  </div>
-                </form>
+                <div className="mt-6 flex flex-wrap gap-2">
+                  <a
+                    className={primaryButton}
+                    href={`mailto:${artist.email}?subject=${encodeURIComponent(
+                      `Artwork inquiry: ${activeArtwork.title}`,
+                    )}`}
+                  >
+                    Email Catherine
+                  </a>
+                  <a
+                    className={secondaryButton}
+                    href={`tel:${artist.phone.replaceAll(" ", "")}`}
+                  >
+                    Call Artist
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => setActiveArtwork(null)}
+                    className={secondaryButton}
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
-
-      {statusMessage && (
-        <div className="animate-scale-in fixed bottom-4 right-4 z-50 rounded-2xl bg-[#2f211c] px-4 py-3 text-sm font-medium text-white shadow-lg">
-          {statusMessage}
         </div>
       )}
     </main>
